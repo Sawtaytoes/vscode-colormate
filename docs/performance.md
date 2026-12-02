@@ -1,8 +1,8 @@
 # Performance: debouncing & caching
 
-Handoff notes for performance work on ColorMate's colorization pipeline. This
-documents **what already exists** (so it isn't re-implemented) and **what's
-worth doing next**, with enough detail for another agent to pick up.
+Notes for performance work on ColorMate's colorization pipeline: **what already
+exists**, so it isn't re-implemented, and **what's worth doing next**, with
+enough detail to start on any task.
 
 The hot path is [`colorize()`](../src/colorize.ts), triggered by the
 redux-observable [`editorChangeEpic`](../src/editorChangeEpic.ts). On each run it
@@ -12,7 +12,7 @@ and applies decorations to the editor.
 
 ## Already done — do not re-implement
 
-- **Per-editor debounce (250ms).** [editorChangeEpic.ts:161-193](../src/editorChangeEpic.ts#L161-L193)
+- **Per-editor debounce (250ms).** [editorChangeEpic.ts:80-93](../src/editorChangeEpic.ts#L80-L93)
   groups the merged event stream by `TextEditor` and applies `debounceTime(250)`
   per group, so rapid edits in one editor coalesce while separate editors
   colorize in parallel. The interval is **hard-coded**, not configurable.
@@ -62,7 +62,7 @@ Replace the hard-coded `debounceTime(250)` with a setting.
   `package.json` `contributes.configuration`, alongside the existing keys.
 - Add a getter in [configuration.ts](../src/configuration.ts) following the
   pattern of `getConfiguredTextMateTokenScopes` etc.
-- Wire it into [editorChangeEpic.ts:171](../src/editorChangeEpic.ts#L171). Read
+- Wire it into [editorChangeEpic.ts:83](../src/editorChangeEpic.ts#L83). Read
   it per emission (or re-subscribe on `onDidChangeConfiguration`) so changes take
   effect without reload. `debounceTime` takes a fixed number, so to make it
   dynamic use `debounce(() => timer(getDebounceInterval()))` or recompute on
@@ -70,7 +70,7 @@ Replace the hard-coded `debounceTime(250)` with a setting.
 
 ### 3. Memoize `getTextEditorDecoration` by identifier + theme
 
-[getTextEditorDecoration.ts:53-63](../src/getTextEditorDecoration.ts#L53-L63)
+[getTextEditorDecoration.ts:20](../src/getTextEditorDecoration.ts#L20)
 calls `window.createTextEditorDecorationType()` on every call, creating a fresh
 decoration type for the same identifier across runs (and disposing it shortly
 after). Memoize by `(identifier, colorThemeKind, saturation, lighting)` so the
@@ -101,12 +101,9 @@ changed line ranges from `onDidChangeTextDocument` `contentChanges`.
 - `pnpm compile` and `pnpm lint` must pass; run `pnpm test` for the existing
   suite ([crc8Hash.test.ts](../src/crc8Hash.test.ts) and others).
 
----
+## Gray-theme design reference
 
-### Preserved from the old `todo.md`
-
-Gray-theme design reference (the "Gray themes" work is complete; kept here so the
-snippet isn't lost):
+The "Gray themes" work is complete. This is the reference snippet it used:
 
 ```jsonc
 "editor.tokenColorCustomizations": {
