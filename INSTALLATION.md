@@ -1,6 +1,6 @@
-# Installation
+# Develop and publish ColorMate
 
-## Dev steps
+## Development
 
 ### Install assets
 
@@ -45,7 +45,7 @@ pnpm publish:updateLogin
 
 ## Repo layout
 
-The initial startup file is located in `extension.ts`. Everything else is loaded from there.
+The initial startup file is `src/extension.ts`. Everything else is loaded from there.
 
 The extension bundles its JavaScript with esbuild. VSCE uses `--no-dependencies`
 with pnpm, copying the Oniguruma WASM asset into `dist/onig.wasm` alongside the bundle.
