@@ -7,7 +7,8 @@ verifyDepsBeforeRun: error
 ignoreScripts: true
 patchedDependencies:
   braces@3.0.3: .yarn/patches/braces-npm-3.0.3-582c14023c.patch
-  http-cache-semantics@4.2.0: .yarn/patches/http-cache-semantics-npm-4.2.0-max-stale.patch
 overrides:
-  mocha>serialize-javascript: ^7.0.5
+  mocha>serialize-javascript: ^7.1.3
   mocha>diff: ^8.0.3
+  glob@>=10 <14: ^14.0.9
+  minimatch@>=7 <11.0.1: ^11.0.12
