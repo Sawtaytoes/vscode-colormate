@@ -5,7 +5,11 @@ import expect from "expect"
 import { before } from "mocha"
 import vscode from "vscode"
 
-import { colorize } from "./colorize"
+import {
+  colorize,
+  groupTextMateLineTokens,
+  type TextMateLineToken,
+} from "./colorize"
 
 const fileContents = `
 const someFunction = ({} = {}) => {}
@@ -189,4 +193,132 @@ suite("colorize", () => {
     "Runs within a given timeframe - try 10",
     performanceTest,
   )
+})
+
+suite("groupTextMateLineTokens", () => {
+  test("Groups repeated symbols in order without dropping duplicates", () => {
+    const firstAlpha: TextMateLineToken = {
+      lineNumber: 0,
+      symbol: "alpha",
+      token: {
+        endIndex: 5,
+        scopes: [
+          "source.ts",
+          "variable.other.readwrite.ts",
+        ],
+        startIndex: 0,
+      },
+    }
+    const beta: TextMateLineToken = {
+      lineNumber: 1,
+      symbol: "beta",
+      token: {
+        endIndex: 4,
+        scopes: [
+          "source.ts",
+          "variable.other.readwrite.ts",
+        ],
+        startIndex: 0,
+      },
+    }
+    const secondAlpha: TextMateLineToken = {
+      lineNumber: 2,
+      symbol: "alpha",
+      token: {
+        endIndex: 10,
+        scopes: [
+          "source.ts",
+          "variable.other.readwrite.ts",
+        ],
+        startIndex: 5,
+      },
+    }
+
+    const grouped = groupTextMateLineTokens([
+      firstAlpha,
+      beta,
+      secondAlpha,
+    ])
+
+    expect(Array.from(grouped.keys())).toEqual([
+      "alpha",
+      "beta",
+    ])
+    expect(grouped.get("alpha")).toEqual([
+      { lineNumber: 0, token: firstAlpha.token },
+      { lineNumber: 2, token: secondAlpha.token },
+    ])
+    expect(grouped.get("beta")).toEqual([
+      { lineNumber: 1, token: beta.token },
+    ])
+  })
+
+  test("Separates keyword.control.from.ts tokens from identifiers named from", () => {
+    const keywordFrom: TextMateLineToken = {
+      lineNumber: 0,
+      symbol: "from",
+      token: {
+        endIndex: 20,
+        scopes: ["source.ts", "keyword.control.from.ts"],
+        startIndex: 16,
+      },
+    }
+    const variableFrom: TextMateLineToken = {
+      lineNumber: 1,
+      symbol: "from",
+      token: {
+        endIndex: 10,
+        scopes: [
+          "source.ts",
+          "variable.other.readwrite.ts",
+        ],
+        startIndex: 6,
+      },
+    }
+
+    const grouped = groupTextMateLineTokens([
+      keywordFrom,
+      variableFrom,
+    ])
+
+    expect(Array.from(grouped.keys())).toEqual([
+      "keyword.control.from.ts",
+      "from",
+    ])
+    expect(grouped.get("keyword.control.from.ts")).toEqual([
+      { lineNumber: 0, token: keywordFrom.token },
+    ])
+    expect(grouped.get("from")).toEqual([
+      { lineNumber: 1, token: variableFrom.token },
+    ])
+  })
+
+  test("Handles large numbers of occurrences for a single symbol", () => {
+    const tokenCount = 5000
+    const tokens: TextMateLineToken[] = []
+
+    for (let index = 0; index < tokenCount; index++) {
+      tokens.push({
+        lineNumber: index,
+        symbol: "repeatedIdentifier",
+        token: {
+          endIndex: 18,
+          scopes: [
+            "source.ts",
+            "variable.other.readwrite.ts",
+          ],
+          startIndex: 0,
+        },
+      })
+    }
+
+    const grouped = groupTextMateLineTokens(tokens)
+    const entries = grouped.get("repeatedIdentifier")
+
+    expect(entries).toHaveLength(tokenCount)
+    expect(entries?.[0].lineNumber).toBe(0)
+    expect(entries?.[tokenCount - 1].lineNumber).toBe(
+      tokenCount - 1,
+    )
+  })
 })
