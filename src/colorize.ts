@@ -26,6 +26,49 @@ import {
 } from "./textMateRegistry.js"
 import { createIsInTextMateScope } from "./textMateScopes.js"
 
+export type TextMateLineToken = {
+  lineNumber: number
+  symbol: string
+  token: IToken
+}
+
+export const groupTextMateLineTokens = (
+  textMateLineTokens: readonly TextMateLineToken[],
+) => {
+  const deduplicatedTokenMap = new Map<
+    string,
+    {
+      lineNumber: number
+      token: IToken
+    }[]
+  >()
+
+  for (const {
+    lineNumber,
+    symbol,
+    token,
+  } of textMateLineTokens) {
+    // TEMP: This is hack-fix for keywords being variable names that also happen to have TextMate scopes.
+    const tokenKey = token.scopes.includes(
+      "keyword.control.from.ts",
+    )
+      ? "keyword.control.from.ts"
+      : symbol
+
+    const tokens = deduplicatedTokenMap.get(tokenKey)
+
+    if (tokens) {
+      tokens.push({ lineNumber, token })
+    } else {
+      deduplicatedTokenMap.set(tokenKey, [
+        { lineNumber, token },
+      ])
+    }
+  }
+
+  return deduplicatedTokenMap
+}
+
 export const colorize = async (
   editor: TextEditor,
   abortSignal: AbortSignal = getColorizeAbortSignal(),
@@ -88,50 +131,7 @@ export const colorize = async (
   )
 
   const textMateTokenRangesBySymbolName = Array.from(
-    textMateLineTokens.reduce(
-      (
-        { deduplicatedTokenMap, symbolLookup },
-        { lineNumber, symbol, token },
-      ) => ({
-        deduplicatedTokenMap:
-          symbolLookup.has(symbol) &&
-          // TEMP: This is hack-fix for keywords being variable names that also happen to have TextMate scopes.
-          !token.scopes.includes("keyword.control.from.ts")
-            ? deduplicatedTokenMap
-            : deduplicatedTokenMap.set(
-                // TEMP: This is hack-fix for keywords being variable names that also happen to have TextMate scopes.
-                token.scopes.includes(
-                  "keyword.control.from.ts",
-                )
-                  ? "keyword.control.from.ts"
-                  : symbol,
-                (
-                  deduplicatedTokenMap.get(
-                    // TEMP: This is hack-fix for keywords being variable names that also happen to have TextMate scopes.
-                    token.scopes.includes(
-                      "keyword.control.from.ts",
-                    )
-                      ? "keyword.control.from.ts"
-                      : symbol,
-                  ) || []
-                ).concat({
-                  lineNumber,
-                  token,
-                }),
-              ),
-        symbolLookup,
-      }),
-      {
-        deduplicatedTokenMap: new Map<
-          string,
-          {
-            lineNumber: number
-            token: IToken
-          }[]
-        >(),
-        symbolLookup: new Set<string>(),
-      },
-    ).deduplicatedTokenMap,
+    groupTextMateLineTokens(textMateLineTokens),
   )
     .map(([symbol, tokens]) => ({
       scopes: Array.from(

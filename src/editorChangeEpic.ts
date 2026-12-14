@@ -9,8 +9,15 @@ import {
   map,
   merge,
   mergeMap,
+  type Observable,
+  share,
 } from "rxjs"
-import { type TextEditor, window, workspace } from "vscode"
+import {
+  type Disposable,
+  type TextEditor,
+  window,
+  workspace,
+} from "vscode"
 
 import { catchEpicError } from "./catchEpicError"
 import { colorize } from "./colorize"
@@ -19,8 +26,31 @@ import {
   extensionContextsState,
 } from "./extensionContextsState.js"
 
-export const editorChangeEpic = () =>
-  extensionContextsState.action$.pipe(
+export const groupTextEditorsUntilHidden = <Editor>(
+  visibleTextEditors$: Observable<readonly Editor[]>,
+) =>
+  groupBy<Editor, Editor>((textEditor) => textEditor, {
+    duration: (group$) =>
+      visibleTextEditors$.pipe(
+        filter(
+          (visibleTextEditors) =>
+            !visibleTextEditors.includes(group$.key),
+        ),
+      ),
+  })
+
+export const editorChangeEpic = () => {
+  const visibleTextEditors$ = fromEventPattern<
+    readonly TextEditor[]
+  >(
+    (handler) =>
+      window.onDidChangeVisibleTextEditors(handler),
+    (_handler, disposable: Disposable) => {
+      disposable.dispose()
+    },
+  ).pipe(share())
+
+  return extensionContextsState.action$.pipe(
     filter(
       extensionContextsSlice.actions.addExtensionContext
         .match,
@@ -77,10 +107,13 @@ export const editorChangeEpic = () =>
       ),
     ),
     filter(Boolean),
-    groupBy((textEditor) => textEditor),
+    groupTextEditorsUntilHidden(visibleTextEditors$),
     mergeMap((group$) =>
       group$.pipe(
         debounceTime(250),
+        filter((textEditor) =>
+          window.visibleTextEditors.includes(textEditor),
+        ),
         concatMap((textEditor) =>
           from(colorize(textEditor)).pipe(
             // Catch per-editor so one failed `colorize` is logged and skipped
@@ -93,3 +126,4 @@ export const editorChangeEpic = () =>
     ),
     catchEpicError(editorChangeEpic.name),
   )
+}

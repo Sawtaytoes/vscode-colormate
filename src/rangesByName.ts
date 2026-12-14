@@ -69,6 +69,8 @@ export function rangesByName(
   editor: vscode.TextEditor,
 ): Record<string, vscode.Range[]> {
   const accumulator: Record<string, vscode.Range[]> = {}
+  const configuredSemanticTokenTypes =
+    getConfiguredSemanticTokenTypes()
   const recordSize = 5
 
   let line = 0
@@ -86,16 +88,17 @@ export function rangesByName(
     line += deltaLine
     column += deltaColumn
 
-    const range = new vscode.Range(
-      line,
-      column,
-      line,
-      column + length,
-    )
-    const name = editor.document.getText(range)
     const kind = legend.tokenTypes[kindIndex]
 
-    if (getConfiguredSemanticTokenTypes().has(kind)) {
+    if (configuredSemanticTokenTypes.has(kind)) {
+      const range = new vscode.Range(
+        line,
+        column,
+        line,
+        column + length,
+      )
+      const name = editor.document.getText(range)
+
       pushValue(accumulator, name, range)
     }
   }
