@@ -81,12 +81,16 @@ configuration, CI, and documentation; scale review depth to the risk. For risky 
 seek an early challenge as well as review of the final diff. Give the reviewer the
 requirements, applicable instructions, base/head SHAs, full diff, and test evidence.
 Ask it to find correctness defects, regressions, edge cases, security problems, and
-missing verification; a no-findings result is valid. Reviewers inspect and report;
-they do not edit, merge, or deploy.
+missing verification; a no-findings result is valid. The reviewer labels each finding
+confirmed (what breaks, for whom, and how often, with evidence) or possible (no such
+evidence, or a setup no real user has). Reviewers inspect and report; they do not
+edit, merge, or deploy.
 
-Resolve findings with evidence, fix confirmed defects, and re-run affected checks.
-Unresolved material concerns block integration. Re-review substantive changes after fixes
-or rebases so the final head is covered. Record reviewer identity, reviewed SHAs,
+Fix confirmed defects and re-run affected checks. List possible findings on the PR
+with a one-line response instead of fixing them in it. Unresolved confirmed defects
+block integration. Re-review substantive changes after fixes
+or rebases so the final head is covered; a re-review reads only the changes since the
+last reviewed revision and the code they touch, not the whole change again. Record reviewer identity, reviewed SHAs,
 findings (or none), resolutions, and verification on the PR; for a direct-push workflow,
 use a tracked review note instead. Self-review and passing
 CI do not replace independent review. If the reviewer is unavailable, retry or use
