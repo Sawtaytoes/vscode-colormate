@@ -10,9 +10,13 @@ import {
   merge,
   mergeMap,
   type Observable,
+  scan,
   share,
+  startWith,
 } from "rxjs"
 import {
+  type ColorTheme,
+  type ConfigurationChangeEvent,
   type Disposable,
   type TextEditor,
   window,
@@ -25,6 +29,46 @@ import {
   extensionContextsSlice,
   extensionContextsState,
 } from "./extensionContextsState.js"
+
+export const getNewlyVisibleTextEditors = <Editor>(
+  initialVisibleTextEditors: readonly Editor[],
+  visibleTextEditors$: Observable<readonly Editor[]>,
+): Observable<Editor> =>
+  visibleTextEditors$.pipe(
+    startWith(initialVisibleTextEditors),
+    scan(
+      (
+        state: {
+          newlyVisibleTextEditors: Editor[]
+          visibleTextEditors: Set<Editor>
+        },
+        currentVisibleTextEditors,
+      ) => {
+        const nextVisibleTextEditors = new Set(
+          currentVisibleTextEditors,
+        )
+        const newlyVisibleTextEditors: Editor[] = []
+
+        for (const textEditor of nextVisibleTextEditors) {
+          if (!state.visibleTextEditors.has(textEditor)) {
+            newlyVisibleTextEditors.push(textEditor)
+          }
+        }
+
+        return {
+          newlyVisibleTextEditors,
+          visibleTextEditors: nextVisibleTextEditors,
+        }
+      },
+      {
+        newlyVisibleTextEditors: [] as Editor[],
+        visibleTextEditors: new Set<Editor>(),
+      },
+    ),
+    concatMap(({ newlyVisibleTextEditors }) =>
+      from(newlyVisibleTextEditors),
+    ),
+  )
 
 export const groupTextEditorsUntilHidden = <Editor>(
   visibleTextEditors$: Observable<readonly Editor[]>,
@@ -57,7 +101,10 @@ export const editorChangeEpic = () => {
     ),
     concatMap(({ payload: extensionContext }) =>
       merge(
-        from(window.visibleTextEditors),
+        getNewlyVisibleTextEditors(
+          window.visibleTextEditors,
+          visibleTextEditors$,
+        ),
         fromEventPattern<TextEditor | undefined>(
           (handler) => {
             extensionContext.subscriptions.push(
@@ -86,19 +133,23 @@ export const editorChangeEpic = () => {
           ),
         ),
         merge(
-          fromEventPattern<TextEditor | undefined>(
-            (handler) => {
-              extensionContext.subscriptions.push(
-                window.onDidChangeActiveColorTheme(handler),
-              )
-            },
-          ),
-          fromEventPattern<TextEditor | undefined>(
+          fromEventPattern<ColorTheme>((handler) => {
+            extensionContext.subscriptions.push(
+              window.onDidChangeActiveColorTheme(handler),
+            )
+          }),
+          fromEventPattern<ConfigurationChangeEvent>(
             (handler) => {
               extensionContext.subscriptions.push(
                 workspace.onDidChangeConfiguration(handler),
               )
             },
+          ).pipe(
+            filter((configurationChangeEvent) =>
+              configurationChangeEvent.affectsConfiguration(
+                "colormate",
+              ),
+            ),
           ),
         ).pipe(
           map(() => window.visibleTextEditors),
