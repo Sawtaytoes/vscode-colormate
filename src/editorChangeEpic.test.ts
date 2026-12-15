@@ -544,6 +544,19 @@ suite("editorChangeEpic", () => {
     const editorConfiguration =
       vscode.workspace.getConfiguration("editor")
 
+    // Clear values a killed earlier run could have left in the persistent
+    // test user-data folder.
+    await editorConfiguration.update(
+      "tabSize",
+      undefined,
+      vscode.ConfigurationTarget.Global,
+    )
+    await colormateConfiguration.update(
+      "darkTheme.lighting",
+      undefined,
+      vscode.ConfigurationTarget.Global,
+    )
+
     try {
       const editor = await vscode.window.showTextDocument(
         await vscode.workspace.openTextDocument(
