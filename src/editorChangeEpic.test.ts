@@ -523,4 +523,119 @@ suite("editorChangeEpic", () => {
       ])
     }
   })
+
+  test("Re-colorizes on ColorMate setting changes and ignores unrelated setting changes", async () => {
+    startColorizing()
+    removeAllTextEditorDecorations()
+
+    await vscode.commands.executeCommand(
+      "workbench.action.closeAllEditors",
+    )
+
+    const filePath = await createTempJsonFile(
+      "editorChange-configuration",
+    )
+
+    const mockSubscriptions: vscode.Disposable[] = []
+    let epicSubscription: Subscription | undefined
+
+    const colormateConfiguration =
+      vscode.workspace.getConfiguration("colormate")
+    const editorConfiguration =
+      vscode.workspace.getConfiguration("editor")
+
+    try {
+      const editor = await vscode.window.showTextDocument(
+        await vscode.workspace.openTextDocument(
+          vscode.Uri.file(filePath),
+        ),
+        { preview: false },
+      )
+
+      epicSubscription = editorChangeEpic().subscribe()
+
+      extensionContextsState.dispatch(
+        addExtensionContext(
+          new TestExtensionContext(
+            vscode.Uri.parse(
+              `colormate-test://editor-change-epic/${Math.random()}`,
+            ),
+            mockSubscriptions,
+          ) as unknown as vscode.ExtensionContext,
+        ),
+      )
+
+      await waitForCondition(
+        () =>
+          (textEditorDecorationMap.get(editor)?.size ?? 0) >
+          0,
+        "initial editor to be colorized",
+      )
+
+      // Let any pending activation debounce settle.
+      await new Promise((resolve) => {
+        setTimeout(resolve, 350)
+      })
+
+      const decorationsBefore =
+        textEditorDecorationMap.get(editor)
+
+      await editorConfiguration.update(
+        "tabSize",
+        7,
+        vscode.ConfigurationTarget.Global,
+      )
+
+      // Wait past the 250ms debounce: an unrelated setting must not
+      // re-colorize, so `colorize` must not replace the decoration set.
+      await new Promise((resolve) => {
+        setTimeout(resolve, 350)
+      })
+
+      expect(textEditorDecorationMap.get(editor)).toBe(
+        decorationsBefore,
+      )
+
+      await colormateConfiguration.update(
+        "darkTheme.lighting",
+        40,
+        vscode.ConfigurationTarget.Global,
+      )
+
+      await waitForCondition(
+        () =>
+          textEditorDecorationMap.get(editor) !==
+            undefined &&
+          textEditorDecorationMap.get(editor) !==
+            decorationsBefore,
+        "a ColorMate setting change to re-colorize the editor",
+      )
+    } finally {
+      epicSubscription?.unsubscribe()
+
+      for (const disposable of mockSubscriptions) {
+        disposable.dispose()
+      }
+
+      await editorConfiguration.update(
+        "tabSize",
+        undefined,
+        vscode.ConfigurationTarget.Global,
+      )
+
+      await colormateConfiguration.update(
+        "darkTheme.lighting",
+        undefined,
+        vscode.ConfigurationTarget.Global,
+      )
+
+      removeAllTextEditorDecorations()
+
+      await vscode.commands.executeCommand(
+        "workbench.action.closeAllEditors",
+      )
+
+      await unlink(filePath).catch(() => undefined)
+    }
+  })
 })
