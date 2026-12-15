@@ -12,7 +12,7 @@ and applies decorations to the editor.
 
 ## Already done — do not re-implement
 
-- **Per-editor debounce (250ms).** [editorChangeEpic.ts:80-93](../src/editorChangeEpic.ts#L80-L93)
+- **Per-editor debounce (250ms).** [editorChangeEpic.ts:161-177](../src/editorChangeEpic.ts#L161-L177)
   groups the merged event stream by `TextEditor` and applies `debounceTime(250)`
   per group, so rapid edits in one editor coalesce while separate editors
   colorize in parallel. The interval is **hard-coded**, not configurable.
@@ -62,7 +62,7 @@ Replace the hard-coded `debounceTime(250)` with a setting.
   `package.json` `contributes.configuration`, alongside the existing keys.
 - Add a getter in [configuration.ts](../src/configuration.ts) following the
   pattern of `getConfiguredTextMateTokenScopes` etc.
-- Wire it into [editorChangeEpic.ts:83](../src/editorChangeEpic.ts#L83). Read
+- Wire it into [editorChangeEpic.ts:164](../src/editorChangeEpic.ts#L164). Read
   it per emission (or re-subscribe on `onDidChangeConfiguration`) so changes take
   effect without reload. `debounceTime` takes a fixed number, so to make it
   dynamic use `debounce(() => timer(getDebounceInterval()))` or recompute on
